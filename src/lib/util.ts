@@ -14,16 +14,10 @@ export function money(amount: number | undefined, currency: string): string {
 
 // Flag styling via design tokens. Color is NEVER the only signal — chips also
 // carry a text label and an icon (accessibility rule: don't rely on color alone).
-export const LEVEL_STYLES: Record<FlagLevel, { bg: string; text: string; ring: string; dot: string }> = {
-  green: { bg: 'bg-flag-green-bg', text: 'text-flag-green', ring: 'ring-flag-green/20', dot: 'bg-flag-green' },
-  amber: { bg: 'bg-flag-amber-bg', text: 'text-flag-amber', ring: 'ring-flag-amber/20', dot: 'bg-flag-amber' },
-  red: { bg: 'bg-flag-red-bg', text: 'text-flag-red', ring: 'ring-flag-red/20', dot: 'bg-flag-red' },
-}
-
-export const LEVEL_WORD: Record<FlagLevel, string> = {
-  green: 'Low',
-  amber: 'Med',
-  red: 'High',
+export const LEVEL_STYLES: Record<FlagLevel, { bg: string; text: string; ring: string }> = {
+  green: { bg: 'bg-flag-green-bg', text: 'text-flag-green', ring: 'ring-flag-green/20' },
+  amber: { bg: 'bg-flag-amber-bg', text: 'text-flag-amber', ring: 'ring-flag-amber/20' },
+  red: { bg: 'bg-flag-red-bg', text: 'text-flag-red', ring: 'ring-flag-red/20' },
 }
 
 export const GRADE_COLORS: Record<string, string> = {
