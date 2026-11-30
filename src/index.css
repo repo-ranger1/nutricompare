@@ -2,21 +2,73 @@
 @tailwind components;
 @tailwind utilities;
 
+/* === Design tokens (ui-ux-pro-max: "NutriCompare" — Flat Design, health palette) ===
+   on-primary / on-accent overridden to white: #000 on emerald/orange fails the
+   4.5:1 contrast the design system's own checklist requires. Intent over literal. */
+:root {
+  --color-primary: #059669;
+  --color-on-primary: #ffffff;
+  --color-secondary: #10b981;
+  --color-accent: #ea580c;
+  --color-on-accent: #ffffff;
+  --color-background: #ecfdf5;
+  --color-foreground: #0f172a;
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+  --color-muted: #f0f8f6;
+  --color-muted-foreground: #475569;
+  --color-border: #e1f2ed;
+  --color-destructive: #dc2626;
+  --color-on-destructive: #ffffff;
+  --color-ring: #059669;
+
+  /* Traffic-light flag tokens (kept distinct from accent orange). */
+  --flag-green: #15803d;
+  --flag-green-bg: #f0fdf4;
+  --flag-amber: #b45309;
+  --flag-amber-bg: #fffbeb;
+  --flag-red: #dc2626;
+  --flag-red-bg: #fef2f2;
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+  }
+  /* Visible, consistent keyboard focus everywhere (a11y rule #1). */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+    border-radius: 4px;
   }
 }
 
-/* Subtle scrollbar for the comparison table on desktop */
 @layer utilities {
   .scrollbar-thin::-webkit-scrollbar {
     height: 8px;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb {
     @apply rounded-full bg-slate-300;
+  }
+}
+
+/* Respect reduced-motion: neutralise transitions/animation (a11y rule #7). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

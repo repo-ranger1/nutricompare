@@ -2,6 +2,7 @@ import type { Analysis, Product } from '../types'
 import { getCategory } from '../data/categories'
 import { money } from '../lib/util'
 import { FlagChip, GradeBadge } from './Chips'
+import { HeartIcon, TrashIcon, TrophyIcon } from './icons'
 
 interface Row {
   product: Product
@@ -32,21 +33,21 @@ export default function ComparisonTable({ rows, onRemove, onInspect }: Props) {
     : null
 
   return (
-    <div className="overflow-x-auto scrollbar-thin rounded-2xl border border-slate-200 bg-white shadow-card">
+    <div className="overflow-x-auto scrollbar-thin rounded-2xl border border-border bg-card">
       <table className="w-full min-w-[640px] border-collapse text-sm">
         <thead>
-          <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-            <th className="px-4 py-3 font-semibold">Product</th>
-            <th className="px-4 py-3 font-semibold">Grade</th>
-            <th className="px-4 py-3 font-semibold">Price</th>
-            <th className="px-4 py-3 font-semibold">
-              Value <span className="normal-case text-slate-400">({unitBig})</span>
+          <tr className="border-b border-border bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+            <th scope="col" className="px-4 py-3 font-semibold">Product</th>
+            <th scope="col" className="px-4 py-3 font-semibold">Grade</th>
+            <th scope="col" className="px-4 py-3 font-semibold">Price</th>
+            <th scope="col" className="px-4 py-3 font-semibold">
+              Value <span className="normal-case text-muted-foreground">({unitBig})</span>
             </th>
-            <th className="px-4 py-3 font-semibold">Sugars{per}</th>
-            <th className="px-4 py-3 font-semibold">Sat fat{per}</th>
-            <th className="px-4 py-3 font-semibold">Salt{per}</th>
-            <th className="px-4 py-3 font-semibold">Flags</th>
-            <th className="px-4 py-3" />
+            <th scope="col" className="px-4 py-3 font-semibold">Sugars{per}</th>
+            <th scope="col" className="px-4 py-3 font-semibold">Sat fat{per}</th>
+            <th scope="col" className="px-4 py-3 font-semibold">Salt{per}</th>
+            <th scope="col" className="px-4 py-3 font-semibold">Flags</th>
+            <th scope="col" className="px-4 py-3"><span className="sr-only">Remove</span></th>
           </tr>
         </thead>
         <tbody>
@@ -63,28 +64,28 @@ export default function ComparisonTable({ rows, onRemove, onInspect }: Props) {
             return (
               <tr
                 key={product.id}
-                className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60"
+                className="border-b border-border last:border-0 hover:bg-muted/50"
               >
                 <td className="px-4 py-3">
                   <button
                     onClick={() => onInspect(product.id)}
-                    className="text-left font-medium text-slate-800 hover:text-green-700"
+                    className="cursor-pointer text-left font-medium text-foreground transition hover:text-primary"
                   >
                     {product.name}
                   </button>
-                  <div className="mt-1 flex flex-wrap gap-1">
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
                     {isValue && (
-                      <span className="rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">
-                        BEST VALUE
+                      <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                        <TrophyIcon size={11} /> BEST VALUE
                       </span>
                     )}
                     {isHealth && (
-                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                        HEALTHIEST
+                      <span className="inline-flex items-center gap-1 rounded bg-flag-green-bg px-1.5 py-0.5 text-[10px] font-semibold text-flag-green">
+                        <HeartIcon size={11} /> HEALTHIEST
                       </span>
                     )}
                     {product.netWeight && (
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[11px] text-muted-foreground">
                         {product.netWeight} {basis === 'liquid' ? 'ml' : 'g'} pack
                       </span>
                     )}
@@ -93,8 +94,8 @@ export default function ComparisonTable({ rows, onRemove, onInspect }: Props) {
                 <td className="px-4 py-3">
                   <GradeBadge grade={analysis.grade} />
                 </td>
-                <td className="px-4 py-3 text-slate-700">{money(product.price, product.currency)}</td>
-                <td className={`px-4 py-3 font-medium ${isValue ? 'text-green-700' : 'text-slate-700'}`}>
+                <td className="px-4 py-3 text-foreground">{money(product.price, product.currency)}</td>
+                <td className={`px-4 py-3 font-medium ${isValue ? 'text-primary' : 'text-foreground'}`}>
                   {analysis.pricePerKg !== undefined
                     ? `${money(analysis.pricePerKg, product.currency)}/${unitBig}`
                     : '—'}
@@ -118,10 +119,11 @@ export default function ComparisonTable({ rows, onRemove, onInspect }: Props) {
                 <td className="px-4 py-3 text-right">
                   <button
                     onClick={() => onRemove(product.id)}
-                    className="text-slate-300 transition hover:text-red-500"
+                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition hover:bg-flag-red-bg hover:text-flag-red"
+                    aria-label={`Remove ${product.name}`}
                     title="Remove"
                   >
-                    ✕
+                    <TrashIcon size={16} />
                   </button>
                 </td>
               </tr>
@@ -134,12 +136,15 @@ export default function ComparisonTable({ rows, onRemove, onInspect }: Props) {
 }
 
 function NutCell({ flag }: { flag?: { value: number; unit: string; level: 'green' | 'amber' | 'red'; note: string } }) {
-  if (!flag) return <td className="px-4 py-3 text-slate-300">—</td>
+  if (!flag) return <td className="px-4 py-3 text-muted-foreground">—</td>
   const color =
-    flag.level === 'red' ? 'text-red-600' : flag.level === 'amber' ? 'text-amber-600' : 'text-green-700'
+    flag.level === 'red' ? 'text-flag-red' : flag.level === 'amber' ? 'text-flag-amber' : 'text-flag-green'
+  // A small coloured dot + value, so the level reads without relying on hue alone.
+  const dot = flag.level === 'red' ? 'bg-flag-red' : flag.level === 'amber' ? 'bg-flag-amber' : 'bg-flag-green'
   return (
     <td className="px-4 py-3" title={flag.note}>
-      <span className={`font-medium ${color}`}>
+      <span className={`inline-flex items-center gap-1.5 font-medium ${color}`}>
+        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
         {flag.value}
         {flag.unit}
       </span>

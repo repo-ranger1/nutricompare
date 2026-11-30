@@ -24,7 +24,6 @@ export interface Category {
   label: string
   group: CategoryGroup
   basis: Basis
-  emoji: string
 }
 
 /** Nutrition values, always normalised to per-100g (or per-100ml for liquids). */

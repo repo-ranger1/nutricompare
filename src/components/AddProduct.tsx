@@ -5,6 +5,7 @@ import { imageToText } from '../lib/ocr'
 import { parseLabel } from '../lib/parse'
 import { lookupByBarcode, searchByName, type OffResult } from '../lib/off'
 import { uid } from '../lib/util'
+import { CameraIcon, CategoryIcon, EditIcon, SearchIcon, SpinnerIcon } from './icons'
 
 type Mode = 'scan' | 'manual' | 'lookup'
 
@@ -147,22 +148,28 @@ export default function AddProduct({ category, onAdd }: Props) {
 
   const canSubmit = (name.trim() || price || netWeight) && !ocrBusy
 
+  const MODE_TABS: [Mode, string, typeof CameraIcon][] = [
+    ['scan', 'Scan', CameraIcon],
+    ['manual', 'Manual', EditIcon],
+    ['lookup', 'Lookup', SearchIcon],
+  ]
+
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-card sm:p-5">
+    <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
       {/* Mode tabs */}
-      <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-1 text-sm font-medium">
-        {([
-          ['scan', '📷 Scan'],
-          ['manual', '✏️ Manual'],
-          ['lookup', '🔍 Lookup'],
-        ] as [Mode, string][]).map(([m, label]) => (
+      <div className="mb-4 inline-flex rounded-lg bg-muted p-1 text-sm font-medium">
+        {MODE_TABS.map(([m, label, Icon]) => (
           <button
             key={m}
             onClick={() => setMode(m)}
-            className={`rounded-md px-3 py-1.5 transition ${
-              mode === m ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+            aria-pressed={mode === m}
+            className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 transition ${
+              mode === m
+                ? 'bg-card text-foreground ring-1 ring-border'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
+            <Icon size={16} />
             {label}
           </button>
         ))}
@@ -186,29 +193,29 @@ export default function AddProduct({ category, onAdd }: Props) {
           <button
             onClick={() => fileRef.current?.click()}
             disabled={ocrBusy}
-            className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 py-10 text-slate-500 transition hover:border-green-400 hover:bg-green-50 hover:text-green-700 disabled:opacity-60"
+            className="flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted py-10 text-muted-foreground transition hover:border-primary/50 hover:bg-primary/5 hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <span className="text-3xl">📷</span>
+            <CameraIcon size={30} />
             <span className="font-medium">Take a photo / upload the label</span>
             <span className="text-xs">Nutrition panel + ingredients, read on your device</span>
           </button>
           {ocrMsg && (
-            <p className="mt-3 text-center text-sm text-slate-600">
-              {ocrBusy && <span className="mr-1 inline-block animate-spin">⏳</span>}
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">
+              {ocrBusy && <SpinnerIcon size={15} />}
               {ocrMsg}
             </p>
           )}
           <div className="mt-4">
-            <label className="mb-1 block text-xs font-medium text-slate-500">
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">
               …or paste label text
             </label>
             <textarea
               rows={3}
               placeholder="Paste the nutrition + ingredients text here"
               onChange={(e) => applyPaste(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 p-2 text-sm focus:border-green-400 focus:outline-none focus:ring-1 focus:ring-green-400"
+              className="w-full rounded-lg border border-border bg-card p-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-xs text-muted-foreground">
               We'll auto-fill the fields — then switch to Manual to review.
             </p>
           </div>
@@ -223,40 +230,42 @@ export default function AddProduct({ category, onAdd }: Props) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && runLookup()}
+              aria-label="Barcode or product name"
               placeholder="Barcode or product name (e.g. 8901063010123 or 'britannia bread')"
-              className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-green-400 focus:outline-none focus:ring-1 focus:ring-green-400"
+              className="min-h-[44px] flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
             <button
               onClick={runLookup}
               disabled={lookupBusy || !query.trim()}
-              className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-on-primary transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {lookupBusy ? '…' : 'Search'}
+              {lookupBusy ? <SpinnerIcon size={16} /> : <SearchIcon size={16} />}
+              Search
             </button>
           </div>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-muted-foreground">
             Powered by Open Food Facts (open database). Coverage varies by region.
           </p>
-          {lookupErr && <p className="mt-2 text-sm text-amber-600">{lookupErr}</p>}
+          {lookupErr && <p className="mt-2 text-sm text-flag-amber">{lookupErr}</p>}
           <div className="mt-3 space-y-2">
             {results.map((r, i) => (
               <button
                 key={i}
                 onClick={() => pickResult(r)}
-                className="flex w-full items-center gap-3 rounded-lg border border-slate-200 p-2 text-left hover:border-green-400 hover:bg-green-50"
+                className="flex w-full cursor-pointer items-center gap-3 rounded-lg border border-border p-2 text-left transition hover:border-primary/50 hover:bg-primary/5"
               >
                 {r.imageUrl ? (
                   <img src={r.imageUrl} alt="" className="h-10 w-10 rounded object-cover" />
                 ) : (
-                  <span className="flex h-10 w-10 items-center justify-center rounded bg-slate-100 text-lg">
-                    {cat.emoji}
+                  <span className="flex h-10 w-10 items-center justify-center rounded bg-muted text-primary">
+                    <CategoryIcon id={category} size={20} />
                   </span>
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-slate-800">
+                  <span className="block truncate text-sm font-medium text-foreground">
                     {[r.brand, r.name].filter(Boolean).join(' — ')}
                   </span>
-                  <span className="block truncate text-xs text-slate-400">
+                  <span className="block truncate text-xs text-muted-foreground">
                     {r.netWeight ? `${r.netWeight} ${unit} · ` : ''}
                     {r.nutrition.sugars !== undefined ? `${r.nutrition.sugars}g sugar ${per}` : 'tap to use'}
                   </span>
@@ -270,7 +279,7 @@ export default function AddProduct({ category, onAdd }: Props) {
       {/* MANUAL (also the review form after scan/lookup) */}
       {mode === 'manual' && (
         <div className="space-y-4">
-          {ocrMsg && <p className="rounded-lg bg-slate-50 p-2 text-sm text-slate-600">{ocrMsg}</p>}
+          {ocrMsg && <p className="rounded-lg bg-muted p-2 text-sm text-muted-foreground">{ocrMsg}</p>}
 
           <Field label="Product name">
             <input
@@ -287,7 +296,8 @@ export default function AddProduct({ category, onAdd }: Props) {
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
-                  className="rounded-l-lg border border-r-0 border-slate-200 bg-slate-50 px-2 text-sm"
+                  aria-label="Currency"
+                  className="cursor-pointer rounded-l-lg border border-r-0 border-border bg-muted px-2 text-sm"
                 >
                   {['₹', '$', '£', '€'].map((c) => (
                     <option key={c}>{c}</option>
@@ -312,14 +322,20 @@ export default function AddProduct({ category, onAdd }: Props) {
               />
             </Field>
             <Field label="Source">
-              <div className="flex h-[38px] items-center text-xs text-slate-400">
-                {source === 'ocr' ? '📷 scanned' : source === 'openfoodfacts' ? '🔍 database' : '✏️ manual'}
+              <div className="flex h-[38px] items-center gap-1.5 text-xs text-muted-foreground">
+                {source === 'ocr' ? (
+                  <><CameraIcon size={14} /> scanned</>
+                ) : source === 'openfoodfacts' ? (
+                  <><SearchIcon size={14} /> database</>
+                ) : (
+                  <><EditIcon size={14} /> manual</>
+                )}
               </div>
             </Field>
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Nutrition {per}
             </p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -345,7 +361,7 @@ export default function AddProduct({ category, onAdd }: Props) {
           <button
             onClick={submit}
             disabled={!canSubmit}
-            className="w-full rounded-lg bg-green-600 py-2.5 font-medium text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-[44px] w-full cursor-pointer rounded-lg bg-primary py-2.5 font-medium text-on-primary transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Add to comparison
           </button>
@@ -356,12 +372,12 @@ export default function AddProduct({ category, onAdd }: Props) {
 }
 
 const inputCls =
-  'w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-green-400 focus:outline-none focus:ring-1 focus:ring-green-400'
+  'w-full min-h-[44px] rounded-lg border border-border bg-card px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-medium text-slate-500">{label}</span>
+      <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </label>
   )
@@ -378,7 +394,7 @@ function NutField({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs text-slate-500">{label}</span>
+      <span className="mb-1 block text-xs text-muted-foreground">{label}</span>
       <input
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}

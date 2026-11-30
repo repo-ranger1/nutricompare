@@ -6,6 +6,7 @@ import CategoryPicker from './components/CategoryPicker'
 import AddProduct from './components/AddProduct'
 import ComparisonTable from './components/ComparisonTable'
 import ProductDetail from './components/ProductDetail'
+import { CategoryIcon, LeafIcon } from './components/icons'
 
 export default function App() {
   const [category, setCategory] = useState<CategoryId>('bread')
@@ -34,15 +35,15 @@ export default function App() {
   return (
     <div className="min-h-screen">
       {/* Header */}
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-4">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-green-600 text-lg">
-            🥗
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-on-primary">
+            <LeafIcon size={20} />
           </span>
           <div>
-            <h1 className="text-lg font-bold leading-tight text-slate-900">NutriCompare</h1>
-            <p className="text-xs text-slate-400">
-              Compare price, value & ingredients — flags the unhealthy stuff
+            <h1 className="text-lg font-bold leading-tight text-foreground">NutriCompare</h1>
+            <p className="text-xs text-muted-foreground">
+              Compare price, value &amp; ingredients — flags the unhealthy stuff
             </p>
           </div>
         </div>
@@ -51,7 +52,7 @@ export default function App() {
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
         {/* 1. Category */}
         <section>
-          <h2 className="mb-3 text-sm font-semibold text-slate-700">
+          <h2 className="mb-3 text-sm font-semibold text-foreground">
             1 · Pick a category to compare
           </h2>
           <CategoryPicker value={category} onChange={setCategory} />
@@ -60,8 +61,10 @@ export default function App() {
         {/* 2. Add products */}
         <section className="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
           <div>
-            <h2 className="mb-3 text-sm font-semibold text-slate-700">
-              2 · Add {cat.emoji} {cat.label} products
+            <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-foreground">
+              <span>2 · Add</span>
+              <CategoryIcon id={category} size={16} className="text-primary" />
+              <span>{cat.label} products</span>
             </h2>
             <AddProduct category={category} onAdd={addProduct} />
           </div>
@@ -69,15 +72,15 @@ export default function App() {
           {/* 3. Compare */}
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-700">
+              <h2 className="text-sm font-semibold text-foreground">
                 3 · Compare
                 {rows.length > 0 && (
-                  <span className="ml-1 text-slate-400">({rows.length})</span>
+                  <span className="ml-1 text-muted-foreground">({rows.length})</span>
                 )}
               </h2>
             </div>
             {rows.length === 0 ? (
-              <EmptyState emoji={cat.emoji} label={cat.label} />
+              <EmptyState category={category} label={cat.label} />
             ) : (
               <ComparisonTable
                 rows={rows}
@@ -89,8 +92,8 @@ export default function App() {
         </section>
 
         {/* Flag legend */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
-          <h3 className="mb-2 font-semibold text-slate-700">How flags work</h3>
+        <section className="rounded-2xl border border-border bg-card p-4 text-sm">
+          <h3 className="mb-2 font-semibold text-foreground">How flags work</h3>
           <div className="grid gap-2 sm:grid-cols-3">
             <Legend color="bg-flag-green" title="Green — low">
               Within the UK FSA "low" band per 100 g/ml.
@@ -103,15 +106,15 @@ export default function App() {
               for its category.
             </Legend>
           </div>
-          <p className="mt-3 text-xs text-slate-400">
-            Thresholds from UK FSA front-of-pack guidance & WHO limits. The A–E
+          <p className="mt-3 text-xs text-muted-foreground">
+            Thresholds from UK FSA front-of-pack guidance &amp; WHO limits. The A–E
             grade is an estimated Nutri-Score. Educational tool — not medical or
             dietary advice.
           </p>
         </section>
       </main>
 
-      <footer className="mx-auto max-w-5xl px-4 pb-10 pt-2 text-center text-xs text-slate-400">
+      <footer className="mx-auto max-w-5xl px-4 pb-10 pt-2 text-center text-xs text-muted-foreground">
         Runs entirely in your browser · OCR on-device · no account, no tracking
       </footer>
 
@@ -126,12 +129,14 @@ export default function App() {
   )
 }
 
-function EmptyState({ emoji, label }: { emoji: string; label: string }) {
+function EmptyState({ category, label }: { category: CategoryId; label: string }) {
   return (
-    <div className="flex h-full min-h-[200px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white/50 p-8 text-center">
-      <span className="text-4xl">{emoji}</span>
-      <p className="mt-3 font-medium text-slate-600">No {label.toLowerCase()} added yet</p>
-      <p className="mt-1 max-w-xs text-sm text-slate-400">
+    <div className="flex h-full min-h-[200px] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted text-primary">
+        <CategoryIcon id={category} size={28} />
+      </span>
+      <p className="mt-3 font-medium text-foreground">No {label.toLowerCase()} added yet</p>
+      <p className="mt-1 max-w-xs text-sm text-muted-foreground">
         Scan a label, paste the text, or look it up — add two or more to see which
         is better value and which is healthier.
       </p>
@@ -152,8 +157,8 @@ function Legend({
     <div className="flex items-start gap-2">
       <span className={`mt-1 h-3 w-3 shrink-0 rounded-full ${color}`} />
       <div>
-        <p className="font-medium text-slate-700">{title}</p>
-        <p className="text-xs text-slate-500">{children}</p>
+        <p className="font-medium text-foreground">{title}</p>
+        <p className="text-xs text-muted-foreground">{children}</p>
       </div>
     </div>
   )

@@ -12,10 +12,18 @@ export function money(amount: number | undefined, currency: string): string {
   return `${symbol}${amount.toFixed(amount < 10 ? 2 : amount < 100 ? 1 : 0)}`
 }
 
+// Flag styling via design tokens. Color is NEVER the only signal — chips also
+// carry a text label and an icon (accessibility rule: don't rely on color alone).
 export const LEVEL_STYLES: Record<FlagLevel, { bg: string; text: string; ring: string; dot: string }> = {
-  green: { bg: 'bg-green-50', text: 'text-green-700', ring: 'ring-green-200', dot: 'bg-flag-green' },
-  amber: { bg: 'bg-amber-50', text: 'text-amber-700', ring: 'ring-amber-200', dot: 'bg-flag-amber' },
-  red: { bg: 'bg-red-50', text: 'text-red-700', ring: 'ring-red-200', dot: 'bg-flag-red' },
+  green: { bg: 'bg-flag-green-bg', text: 'text-flag-green', ring: 'ring-flag-green/20', dot: 'bg-flag-green' },
+  amber: { bg: 'bg-flag-amber-bg', text: 'text-flag-amber', ring: 'ring-flag-amber/20', dot: 'bg-flag-amber' },
+  red: { bg: 'bg-flag-red-bg', text: 'text-flag-red', ring: 'ring-flag-red/20', dot: 'bg-flag-red' },
+}
+
+export const LEVEL_WORD: Record<FlagLevel, string> = {
+  green: 'Low',
+  amber: 'Med',
+  red: 'High',
 }
 
 export const GRADE_COLORS: Record<string, string> = {
