@@ -1,5 +1,7 @@
 // Shared domain types for NutriCompare.
 
+// A food category is now only a *hint*, inferred from the product name/ingredients,
+// used to pick stricter nutrition thresholds. It is never chosen by the user.
 export type CategoryId =
   | 'bread'
   | 'biscuits'
@@ -14,17 +16,20 @@ export type CategoryId =
   | 'spreads'
   | 'butter'
 
-export type CategoryGroup = 'staples' | 'drinks' | 'snacks' | 'dairy'
-
-/** Is this category measured per 100 g (solid) or per 100 ml (liquid)? */
+/** Is the product measured by mass (solid) or volume (liquid)? Derived from unit. */
 export type Basis = 'solid' | 'liquid'
 
 export interface Category {
   id: CategoryId
   label: string
-  group: CategoryGroup
   basis: Basis
 }
+
+/** How a pack's content is measured. Drives the value (price-per-unit) comparison. */
+export type Unit = 'ml' | 'l' | 'g' | 'kg' | 'pcs' | 'servings'
+
+/** Units that can be compared against each other (same physical quantity). */
+export type UnitFamily = 'volume' | 'weight' | 'count' | 'servings'
 
 /** Nutrition values, always normalised to per-100g (or per-100ml for liquids). */
 export interface Nutrition {
@@ -42,13 +47,14 @@ export interface Product {
   id: string
   name: string
   brand?: string
-  category: CategoryId
-  /** Net content of the pack. */
-  netWeight?: number // in grams (solids) or millilitres (liquids)
+  /** Net content of the pack, in `unit`. e.g. 420 with unit 'ml'. */
+  size?: number
+  /** The measurement unit of `size`. */
+  unit: Unit
   /** Price paid for the whole pack, in the user's currency. */
   price?: number
   currency: string
-  /** Nutrition per 100 g / 100 ml. */
+  /** Nutrition per 100 g / 100 ml. Empty for non-food products. */
   nutrition: Nutrition
   /** Raw ingredient list text, as printed. */
   ingredientsText?: string
@@ -82,17 +88,23 @@ export interface AllergenFlag {
 
 export interface Analysis {
   productId: string
-  /** price per 100 g/ml, in currency units. undefined if price/weight missing. */
-  pricePer100?: number
-  /** price per kg / litre. */
-  pricePerKg?: number
+  /** Price per base unit (per L, per kg, per piece, or per serving). */
+  pricePerBase?: number
+  /** A human label for that rate, e.g. "₹/L" or "₹/piece". */
+  baseRateLabel: string
+  /** Which family this product's unit belongs to — only same-family products compare. */
+  family: UnitFamily
   nutrientFlags: NutrientFlag[]
   ingredientFlags: IngredientFlag[]
   allergens: AllergenFlag[]
+  /** The food category inferred from name/ingredients, if any (for display). */
+  inferredCategory?: CategoryId
   /** Rough Nutri-Score grade A (best) .. E (worst), or undefined if not enough data. */
   grade?: 'A' | 'B' | 'C' | 'D' | 'E'
   /** 0..100 overall health score (higher = better), derived from flags + grade. */
   healthScore?: number
   /** worst flag level present, for quick sorting / card accents. */
   worstLevel: FlagLevel
+  /** True when the product has any nutrition data (enables health UI). */
+  hasNutrition: boolean
 }

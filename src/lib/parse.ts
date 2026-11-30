@@ -2,12 +2,12 @@
 // Designed to be forgiving: OCR output is noisy, column layouts vary, and labels
 // may show "per 100 g", "per serving", or both. We prefer per-100g/ml values.
 
-import type { Basis, Nutrition } from '../types'
+import type { Nutrition, Unit } from '../types'
 
 export interface ParsedLabel {
   name?: string
-  netWeight?: number // grams or millilitres
-  basisHint?: Basis // 'liquid' if we saw ml/l, 'solid' if g/kg
+  size?: number // in the unit below
+  unit?: Unit
   price?: number
   currency?: string
   nutrition: Nutrition
@@ -62,44 +62,44 @@ function findEnergy(text: string): number | undefined {
   return undefined
 }
 
+interface SizeHit {
+  size: number
+  unit: Unit
+  grams: number // normalised, used only to pick the largest token
+}
+
 /** Net weight / volume: "500 g", "1 kg", "750 ml", "1.5 L", "Net Wt 400g". */
-function findNetWeight(text: string): { grams?: number; basis?: Basis } {
-  // Normalise to grams/ml. Prefer explicit "net" lines, else any weight token.
-  const patterns = [
-    /net\s*(?:wt\.?|weight|content|qty|quantity)?\s*[:\-]?\s*/i,
-  ]
+function findNetWeight(text: string): { size?: number; unit?: Unit } {
+  const netLine = /net\s*(?:wt\.?|weight|content|qty|quantity)?\s*[:\-]?\s*/i
   const weightRe = new RegExp(`${NUM}\\s*(kg|g|gm|grams?|ml|l|litres?|liters?)\\b`, 'gi')
 
   // First try lines that mention "net".
   for (const line of text.split(/\r?\n/)) {
-    if (patterns.some((p) => p.test(line))) {
+    if (netLine.test(line)) {
       const m = weightRe.exec(line)
       weightRe.lastIndex = 0
-      if (m) return normWeight(toNum(m[1]), m[2])
+      const hit = m && parseSize(toNum(m[1]), m[2])
+      if (hit) return { size: hit.size, unit: hit.unit }
     }
   }
   // Otherwise take the largest weight token found anywhere (packs usually state net weight biggest).
-  let best: { grams?: number; basis?: Basis } = {}
-  let bestG = -1
+  let best: SizeHit | undefined
   let m: RegExpExecArray | null
   while ((m = weightRe.exec(text)) !== null) {
-    const w = normWeight(toNum(m[1]), m[2])
-    if (w.grams !== undefined && w.grams > bestG) {
-      bestG = w.grams
-      best = w
-    }
+    const hit = parseSize(toNum(m[1]), m[2])
+    if (hit && (!best || hit.grams > best.grams)) best = hit
   }
-  return best
+  return best ? { size: best.size, unit: best.unit } : {}
 }
 
-function normWeight(val: number | undefined, unit: string): { grams?: number; basis?: Basis } {
-  if (val === undefined) return {}
+function parseSize(val: number | undefined, unit: string): SizeHit | undefined {
+  if (val === undefined) return undefined
   const u = unit.toLowerCase()
-  if (u === 'kg') return { grams: val * 1000, basis: 'solid' }
-  if (u.startsWith('g')) return { grams: val, basis: 'solid' }
-  if (u === 'l' || u.startsWith('lit')) return { grams: val * 1000, basis: 'liquid' }
-  if (u === 'ml') return { grams: val, basis: 'liquid' }
-  return {}
+  if (u === 'kg') return { size: val, unit: 'kg', grams: val * 1000 }
+  if (u.startsWith('g')) return { size: val, unit: 'g', grams: val }
+  if (u === 'l' || u.startsWith('lit')) return { size: val, unit: 'l', grams: val * 1000 }
+  if (u === 'ml') return { size: val, unit: 'ml', grams: val }
+  return undefined
 }
 
 /** Price: "₹45", "Rs. 60", "MRP 120.00", "$3.99", "£1.20". */
@@ -145,8 +145,8 @@ export function parseLabel(text: string): ParsedLabel {
   }
 
   return {
-    netWeight: net.grams,
-    basisHint: net.basis,
+    size: net.size,
+    unit: net.unit,
     price,
     currency,
     nutrition,

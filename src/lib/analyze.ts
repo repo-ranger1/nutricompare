@@ -3,6 +3,8 @@
 import type {
   Analysis,
   AllergenFlag,
+  Basis,
+  CategoryId,
   FlagLevel,
   IngredientFlag,
   NutrientFlag,
@@ -17,6 +19,12 @@ import {
   bandsFor,
   type Band,
 } from '../data/rules'
+import { UNITS, inferCategory, pricePerBase } from './units'
+
+/** True when any nutrition field has a value. */
+function hasAnyNutrition(n: Nutrition): boolean {
+  return Object.values(n).some((v) => v !== undefined)
+}
 
 const LEVEL_RANK: Record<FlagLevel, number> = { green: 0, amber: 1, red: 2 }
 
@@ -39,16 +47,14 @@ function bandNote(value: number, band: Band, level: FlagLevel, per: string): str
   return `High — ${value} ${band.unit} ${band.label.toLowerCase()} ${per} (above FSA red cutoff of ${band.amberMax} ${band.unit})`
 }
 
-function analyzeNutrients(p: Product): NutrientFlag[] {
-  const cat = getCategory(p.category)
-  const basis = cat?.basis ?? 'solid'
+function analyzeNutrients(n: Nutrition, basis: Basis, category: CategoryId | undefined): NutrientFlag[] {
   const bands = bandsFor(basis)
   const per = basis === 'liquid' ? 'per 100 ml' : 'per 100 g'
   const flags: NutrientFlag[] = []
 
   for (const key of Object.keys(bands) as (keyof Nutrition)[]) {
     const band = bands[key]
-    const value = p.nutrition[key]
+    const value = n[key]
     if (!band || value === undefined) continue
     const level = bandLevel(value, band)
     flags.push({
@@ -62,7 +68,9 @@ function analyzeNutrients(p: Product): NutrientFlag[] {
   }
 
   // Category-specific ceilings (the "unusually high for this category" check).
-  const limit = CATEGORY_LIMITS[p.category]
+  // Only when we could infer a food category from the name/ingredients.
+  const cat = category ? getCategory(category) : undefined
+  const limit = category ? CATEGORY_LIMITS[category] : undefined
   if (limit) {
     const checks: [keyof Nutrition, number | undefined, string][] = [
       ['sugars', limit.sugarCeiling, 'sugar'],
@@ -70,7 +78,7 @@ function analyzeNutrients(p: Product): NutrientFlag[] {
       ['satFat', limit.satFatCeiling, 'saturated fat'],
     ]
     for (const [key, ceiling, label] of checks) {
-      const value = p.nutrition[key]
+      const value = n[key]
       if (ceiling === undefined || value === undefined) continue
       if (value > ceiling) {
         const existing = flags.find((f) => f.key === key)
@@ -121,10 +129,8 @@ function detectAllergens(text: string | undefined): AllergenFlag[] {
  * sugars, sat fat, salt; positive points for fibre, protein. Beverages use a
  * different scale; we approximate. Returns an A–E grade.
  */
-function nutriGrade(p: Product): { grade?: Analysis['grade']; score?: number } {
-  const n = p.nutrition
-  const cat = getCategory(p.category)
-  const isDrink = cat?.basis === 'liquid'
+function nutriGrade(n: Nutrition, basis: Basis, category: CategoryId | undefined): { grade?: Analysis['grade']; score?: number } {
+  const isDrink = basis === 'liquid'
   // Need at least the core negatives to attempt a grade.
   if (n.energyKcal === undefined && n.sugars === undefined && n.satFat === undefined) {
     return {}
@@ -146,7 +152,7 @@ function nutriGrade(p: Product): { grade?: Analysis['grade']; score?: number } {
 
   // 2023 rule: when the negative total is ≥ 11, protein points are NOT counted
   // (except for cheese), to stop salty/sugary high-protein foods scoring well.
-  const countProtein = negative < 11 || p.category === 'cheese'
+  const countProtein = negative < 11 || category === 'cheese'
   const positive = pFibre + (countProtein ? pProtein : 0)
 
   const total = negative - positive
@@ -176,34 +182,40 @@ function points(value: number, thresholds: number[]): number {
 }
 
 export function analyze(p: Product): Analysis {
-  const nutrientFlags = analyzeNutrients(p)
+  const meta = UNITS[p.unit]
+  const hasNutrition = hasAnyNutrition(p.nutrition)
+
+  // Value: always computed when price + size are present, for any unit.
+  const pricePerBaseValue = pricePerBase(p.price, p.size, p.unit)
+
+  // Health: only when the user actually entered nutrition or ingredients.
+  const inferredCategory = inferCategory(p.name, p.ingredientsText)
+  const nutrientFlags = hasNutrition
+    ? analyzeNutrients(p.nutrition, meta.basis, inferredCategory)
+    : []
   const ingredientFlags = analyzeIngredients(p.ingredientsText)
   const allergens = detectAllergens(p.ingredientsText)
-  const { grade, score } = nutriGrade(p)
+  const { grade, score } = hasNutrition
+    ? nutriGrade(p.nutrition, meta.basis, inferredCategory)
+    : {}
 
   const worstLevel = worstOf([
     ...nutrientFlags.map((f) => f.level),
     ...ingredientFlags.map((f) => f.level),
   ])
 
-  const pricePer100 =
-    p.price !== undefined && p.netWeight
-      ? +((p.price / p.netWeight) * 100).toFixed(2)
-      : undefined
-  const pricePerKg =
-    p.price !== undefined && p.netWeight
-      ? +((p.price / p.netWeight) * 1000).toFixed(2)
-      : undefined
-
   return {
     productId: p.id,
-    pricePer100,
-    pricePerKg,
+    pricePerBase: pricePerBaseValue,
+    baseRateLabel: meta.baseLabel,
+    family: meta.family,
     nutrientFlags,
     ingredientFlags,
     allergens,
+    inferredCategory,
     grade,
     healthScore: score,
     worstLevel,
+    hasNutrition: hasNutrition || !!p.ingredientsText,
   }
 }
