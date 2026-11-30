@@ -1,24 +1,18 @@
 import { useMemo, useState } from 'react'
-import type { CategoryId, Product } from './types'
-import { getCategory } from './data/categories'
+import type { Product } from './types'
 import { analyze } from './lib/analyze'
-import CategoryPicker from './components/CategoryPicker'
 import AddProduct from './components/AddProduct'
 import ComparisonTable from './components/ComparisonTable'
 import ProductDetail from './components/ProductDetail'
-import { CategoryIcon, LeafIcon } from './components/icons'
+import { LeafIcon } from './components/icons'
 
 export default function App() {
-  const [category, setCategory] = useState<CategoryId>('bread')
   const [products, setProducts] = useState<Product[]>([])
   const [inspectId, setInspectId] = useState<string | null>(null)
 
-  const cat = getCategory(category)!
-  const inCategory = products.filter((p) => p.category === category)
-
   const rows = useMemo(
-    () => inCategory.map((product) => ({ product, analysis: analyze(product) })),
-    [inCategory],
+    () => products.map((product) => ({ product, analysis: analyze(product) })),
+    [products],
   )
 
   const inspected = inspectId
@@ -43,44 +37,38 @@ export default function App() {
           <div>
             <h1 className="text-lg font-bold leading-tight text-foreground">NutriCompare</h1>
             <p className="text-xs text-muted-foreground">
-              Compare price, value &amp; ingredients — flags the unhealthy stuff
+              Which one's better value? Compare price per unit — plus health flags for food
             </p>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-        {/* 1. Category */}
-        <section>
-          <h2 className="mb-3 text-sm font-semibold text-foreground">
-            1 · Pick a category to compare
-          </h2>
-          <CategoryPicker value={category} onChange={setCategory} />
-        </section>
-
-        {/* 2. Add products */}
+        {/* Add products + Compare */}
         <section className="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
           <div>
-            <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <span>2 · Add</span>
-              <CategoryIcon id={category} size={16} className="text-primary" />
-              <span>{cat.label} products</span>
+            <h2 className="mb-3 text-sm font-semibold text-foreground">
+              1 · Add any products to compare
             </h2>
-            <AddProduct category={category} onAdd={addProduct} />
+            <AddProduct onAdd={addProduct} />
+            <p className="mt-2 px-1 text-xs text-muted-foreground">
+              Works for anything sold by size — detergent, oil, shampoo, snacks. Add nutrition only
+              for food to see health flags.
+            </p>
           </div>
 
-          {/* 3. Compare */}
+          {/* Compare */}
           <div>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-foreground">
-                3 · Compare
+                2 · Compare
                 {rows.length > 0 && (
                   <span className="ml-1 text-muted-foreground">({rows.length})</span>
                 )}
               </h2>
             </div>
             {rows.length === 0 ? (
-              <EmptyState category={category} label={cat.label} />
+              <EmptyState />
             ) : (
               <ComparisonTable
                 rows={rows}
@@ -129,16 +117,16 @@ export default function App() {
   )
 }
 
-function EmptyState({ category, label }: { category: CategoryId; label: string }) {
+function EmptyState() {
   return (
     <div className="flex h-full min-h-[200px] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center">
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted text-primary">
-        <CategoryIcon id={category} size={28} />
+        <LeafIcon size={28} />
       </span>
-      <p className="mt-3 font-medium text-foreground">No {label.toLowerCase()} added yet</p>
+      <p className="mt-3 font-medium text-foreground">Nothing to compare yet</p>
       <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-        Scan a label, paste the text, or look it up — add two or more to see which
-        is better value and which is healthier.
+        Add two or more similar products — the same detergent in different sizes, or two breads —
+        to see which is better value, and which is healthier.
       </p>
     </div>
   )

@@ -1,10 +1,19 @@
 import { useEffect } from 'react'
-import type { Analysis, Product } from '../types'
+import type { Analysis, Product, Unit } from '../types'
 import { getCategory } from '../data/categories'
 import { WHO } from '../data/rules'
 import { money } from '../lib/util'
+import { UNITS } from '../lib/units'
 import { FlagChip, GradeBadge } from './Chips'
-import { AlertIcon, CategoryIcon, XIcon } from './icons'
+import { AlertIcon, CategoryIcon, LeafIcon, XIcon } from './icons'
+
+/** Pack content in g/ml for per-100 math — only weight/volume units qualify. */
+function packContent(size: number | undefined, unit: Unit): number | undefined {
+  if (size === undefined) return undefined
+  if (unit === 'g' || unit === 'ml') return size
+  if (unit === 'kg' || unit === 'l') return size * 1000
+  return undefined // pcs / servings have no per-100g meaning
+}
 
 interface Props {
   product: Product
@@ -13,8 +22,8 @@ interface Props {
 }
 
 export default function ProductDetail({ product, analysis, onClose }: Props) {
-  const cat = getCategory(product.category)
-  const per = cat?.basis === 'liquid' ? 'per 100 ml' : 'per 100 g'
+  const cat = analysis.inferredCategory ? getCategory(analysis.inferredCategory) : undefined
+  const per = UNITS[product.unit].basis === 'liquid' ? 'per 100 ml' : 'per 100 g'
 
   // Dismiss on Escape (a11y: keyboard users can close the dialog).
   useEffect(() => {
@@ -39,9 +48,9 @@ export default function ProductDetail({ product, analysis, onClose }: Props) {
           <div>
             <h2 className="text-lg font-semibold text-foreground">{product.name}</h2>
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <CategoryIcon id={product.category} size={15} className="text-primary" />
-              {cat?.label}
-              {product.netWeight ? ` · ${product.netWeight} ${cat?.basis === 'liquid' ? 'ml' : 'g'}` : ''}
+              {cat ? <CategoryIcon id={cat.id} size={15} className="text-primary" /> : <LeafIcon size={15} className="text-muted-foreground" />}
+              {cat?.label ?? 'Product'}
+              {product.size !== undefined ? ` · ${product.size} ${product.unit}` : ''}
               {product.price !== undefined ? ` · ${money(product.price, product.currency)}` : ''}
             </p>
           </div>
@@ -54,21 +63,29 @@ export default function ProductDetail({ product, analysis, onClose }: Props) {
           </button>
         </div>
 
-        {/* Value + grade summary */}
-        <div className="mb-5 grid grid-cols-3 gap-3 rounded-xl bg-muted p-3 text-center">
-          <Stat label="Value" value={analysis.pricePerKg !== undefined ? money(analysis.pricePerKg, product.currency) + (cat?.basis === 'liquid' ? '/L' : '/kg') : '—'} />
-          <div>
-            <p className="text-xs text-muted-foreground">Grade</p>
-            <div className="mt-1 flex justify-center">
-              <GradeBadge grade={analysis.grade} size="lg" />
+        {/* Value + grade summary — value always; grade only for food with nutrition */}
+        <div className={`mb-5 grid gap-3 rounded-xl bg-muted p-3 text-center ${analysis.hasNutrition ? 'grid-cols-3' : 'grid-cols-1'}`}>
+          <Stat
+            label="Value"
+            value={analysis.pricePerBase !== undefined ? money(analysis.pricePerBase, product.currency) + analysis.baseRateLabel : '—'}
+          />
+          {analysis.hasNutrition && (
+            <div>
+              <p className="text-xs text-muted-foreground">Grade</p>
+              <div className="mt-1 flex justify-center">
+                <GradeBadge grade={analysis.grade} size="lg" />
+              </div>
             </div>
-          </div>
-          <Stat label="Health" value={analysis.healthScore !== undefined ? `${analysis.healthScore}/100` : '—'} />
+          )}
+          {analysis.hasNutrition && (
+            <Stat label="Health" value={analysis.healthScore !== undefined ? `${analysis.healthScore}/100` : '—'} />
+          )}
         </div>
 
-        {/* Nutrient flags */}
+        {/* Nutrient flags — only for food with nutrition */}
+        {analysis.hasNutrition && (
         <Section title={`Nutrition ${per}`}>
-          {analysis.nutrientFlags.length === 0 && <Empty>No nutrition entered.</Empty>}
+          {analysis.nutrientFlags.length === 0 && <Empty>No nutrition values entered.</Empty>}
           <ul className="space-y-2">
             {analysis.nutrientFlags.map((f) => (
               <li key={f.key} className="flex items-start gap-2">
@@ -80,8 +97,10 @@ export default function ProductDetail({ product, analysis, onClose }: Props) {
             ))}
           </ul>
         </Section>
+        )}
 
-        {/* Ingredient flags */}
+        {/* Ingredient flags — only shown when there's food/ingredient context */}
+        {analysis.hasNutrition && (
         <Section title="Flagged ingredients & additives">
           {analysis.ingredientFlags.length === 0 ? (
             <Empty>
@@ -100,6 +119,7 @@ export default function ProductDetail({ product, analysis, onClose }: Props) {
             </ul>
           )}
         </Section>
+        )}
 
         {/* Allergens */}
         {analysis.allergens.length > 0 && (
@@ -120,25 +140,20 @@ export default function ProductDetail({ product, analysis, onClose }: Props) {
           </Section>
         )}
 
-        {/* Daily context */}
-        {product.nutrition.sugars !== undefined && product.netWeight && (
-          <Section title="In context">
-            <p className="text-sm text-foreground">
-              This whole pack has about{' '}
-              <strong>
-                {Math.round((product.nutrition.sugars * product.netWeight) / 100)} g sugar
-              </strong>{' '}
-              — roughly{' '}
-              <strong>
-                {Math.round(
-                  ((product.nutrition.sugars * product.netWeight) / 100 / WHO.sugarGramsPerDay) * 100,
-                )}
-                %
-              </strong>{' '}
-              of the WHO ~{WHO.sugarGramsPerDay} g daily free-sugar guideline.
-            </p>
-          </Section>
-        )}
+        {/* Daily context — needs the pack content in g/ml (per-100 basis). */}
+        {product.nutrition.sugars !== undefined && packContent(product.size, product.unit) !== undefined && (() => {
+          const content = packContent(product.size, product.unit)!
+          const packSugar = (product.nutrition.sugars * content) / 100
+          return (
+            <Section title="In context">
+              <p className="text-sm text-foreground">
+                This whole pack has about <strong>{Math.round(packSugar)} g sugar</strong> — roughly{' '}
+                <strong>{Math.round((packSugar / WHO.sugarGramsPerDay) * 100)}%</strong> of the WHO ~
+                {WHO.sugarGramsPerDay} g daily free-sugar guideline.
+              </p>
+            </Section>
+          )
+        })()}
 
         {product.ingredientsText && (
           <Section title="Ingredients (as entered)">

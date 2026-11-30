@@ -1,34 +1,32 @@
 import { useRef, useState } from 'react'
-import type { CategoryId, Nutrition, Product } from '../types'
-import { getCategory } from '../data/categories'
+import type { Nutrition, Product, Unit } from '../types'
 import { imageToText } from '../lib/ocr'
 import { parseLabel } from '../lib/parse'
 import { lookupByBarcode, searchByName, type OffResult } from '../lib/off'
 import { uid } from '../lib/util'
-import { CameraIcon, CategoryIcon, EditIcon, SearchIcon, SpinnerIcon } from './icons'
+import { UNITS, UNIT_OPTIONS } from '../lib/units'
+import { CameraIcon, EditIcon, LeafIcon, SearchIcon, SpinnerIcon } from './icons'
 
 type Mode = 'scan' | 'manual' | 'lookup'
 
 interface Props {
-  category: CategoryId
   onAdd: (p: Product) => void
 }
 
 const EMPTY_NUTRITION: Nutrition = {}
 
-export default function AddProduct({ category, onAdd }: Props) {
-  const [mode, setMode] = useState<Mode>('scan')
-  const cat = getCategory(category)!
-  const per = cat.basis === 'liquid' ? 'per 100 ml' : 'per 100 g'
-  const unit = cat.basis === 'liquid' ? 'ml' : 'g'
+export default function AddProduct({ onAdd }: Props) {
+  const [mode, setMode] = useState<Mode>('manual')
 
   // --- shared draft state (populated by OCR / lookup, editable before adding) ---
   const [name, setName] = useState('')
   const [price, setPrice] = useState('')
   const [currency, setCurrency] = useState('₹')
-  const [netWeight, setNetWeight] = useState('')
+  const [size, setSize] = useState('')
+  const [unit, setUnit] = useState<Unit>('ml')
   const [nutrition, setNutrition] = useState<Nutrition>(EMPTY_NUTRITION)
   const [ingredients, setIngredients] = useState('')
+  const [showHealth, setShowHealth] = useState(false)
   const [source, setSource] = useState<Product['source']>('manual')
 
   // --- OCR state ---
@@ -47,15 +45,31 @@ export default function AddProduct({ category, onAdd }: Props) {
     setNutrition((n) => ({ ...n, [key]: Number.isFinite(v!) ? v : undefined }))
   }
 
+  function hasNutrition(n: Nutrition) {
+    return Object.values(n).some((v) => v !== undefined)
+  }
+
   function resetDraft() {
     setName('')
     setPrice('')
-    setNetWeight('')
+    setSize('')
     setNutrition(EMPTY_NUTRITION)
     setIngredients('')
+    setShowHealth(false)
     setResults([])
     setQuery('')
     setSource('manual')
+  }
+
+  function applyParsed(parsed: ReturnType<typeof parseLabel>) {
+    if (parsed.name) setName(parsed.name)
+    if (parsed.price !== undefined) setPrice(String(parsed.price))
+    if (parsed.currency) setCurrency(parsed.currency)
+    if (parsed.size !== undefined) setSize(String(parsed.size))
+    if (parsed.unit) setUnit(parsed.unit)
+    setNutrition((n) => ({ ...n, ...parsed.nutrition }))
+    if (parsed.ingredientsText) setIngredients(parsed.ingredientsText)
+    if (hasNutrition(parsed.nutrition) || parsed.ingredientsText) setShowHealth(true)
   }
 
   async function handleFile(file: File) {
@@ -65,19 +79,9 @@ export default function AddProduct({ category, onAdd }: Props) {
     try {
       const text = await imageToText(file, (status, p) => {
         const pct = Math.round(p * 100)
-        setOcrMsg(
-          status === 'recognizing text'
-            ? `Reading label… ${pct}%`
-            : `${status}…`,
-        )
+        setOcrMsg(status === 'recognizing text' ? `Reading label… ${pct}%` : `${status}…`)
       })
-      const parsed = parseLabel(text)
-      if (parsed.name) setName(parsed.name)
-      if (parsed.price !== undefined) setPrice(String(parsed.price))
-      if (parsed.currency) setCurrency(parsed.currency)
-      if (parsed.netWeight !== undefined) setNetWeight(String(parsed.netWeight))
-      setNutrition(parsed.nutrition)
-      if (parsed.ingredientsText) setIngredients(parsed.ingredientsText)
+      applyParsed(parseLabel(text))
       setSource('ocr')
       setOcrMsg('Scanned — review the fields below and adjust anything OCR missed.')
     } catch {
@@ -85,16 +89,6 @@ export default function AddProduct({ category, onAdd }: Props) {
     } finally {
       setOcrBusy(false)
     }
-  }
-
-  function applyPaste(text: string) {
-    const parsed = parseLabel(text)
-    if (parsed.name) setName(parsed.name)
-    if (parsed.price !== undefined) setPrice(String(parsed.price))
-    if (parsed.currency) setCurrency(parsed.currency)
-    if (parsed.netWeight !== undefined) setNetWeight(String(parsed.netWeight))
-    setNutrition((n) => ({ ...n, ...parsed.nutrition }))
-    if (parsed.ingredientsText) setIngredients(parsed.ingredientsText)
   }
 
   async function runLookup() {
@@ -121,9 +115,11 @@ export default function AddProduct({ category, onAdd }: Props) {
 
   function pickResult(r: OffResult) {
     setName([r.brand, r.name].filter(Boolean).join(' '))
-    if (r.netWeight !== undefined) setNetWeight(String(r.netWeight))
+    if (r.netWeight !== undefined) setSize(String(r.netWeight))
+    setUnit('g') // Open Food Facts normalises content to grams/ml; default to g
     setNutrition(r.nutrition)
     if (r.ingredientsText) setIngredients(r.ingredientsText)
+    if (hasNutrition(r.nutrition) || r.ingredientsText) setShowHealth(true)
     setSource('openfoodfacts')
     setMode('manual')
   }
@@ -132,9 +128,9 @@ export default function AddProduct({ category, onAdd }: Props) {
     const product: Product = {
       id: uid(),
       name: name.trim() || 'Unnamed product',
-      category,
+      unit,
       currency,
-      netWeight: netWeight ? parseFloat(netWeight) : undefined,
+      size: size ? parseFloat(size) : undefined,
       price: price ? parseFloat(price) : undefined,
       nutrition,
       ingredientsText: ingredients.trim() || undefined,
@@ -142,15 +138,16 @@ export default function AddProduct({ category, onAdd }: Props) {
     }
     onAdd(product)
     resetDraft()
-    setMode('scan')
+    setMode('manual')
     setOcrMsg('')
   }
 
-  const canSubmit = (name.trim() || price || netWeight) && !ocrBusy
+  const canSubmit = (name.trim() || price || size) && !ocrBusy
+  const per = UNITS[unit].basis === 'liquid' ? 'per 100 ml' : 'per 100 g'
 
   const MODE_TABS: [Mode, string, typeof CameraIcon][] = [
+    ['manual', 'Enter', EditIcon],
     ['scan', 'Scan', CameraIcon],
-    ['manual', 'Manual', EditIcon],
     ['lookup', 'Lookup', SearchIcon],
   ]
 
@@ -197,7 +194,7 @@ export default function AddProduct({ category, onAdd }: Props) {
           >
             <CameraIcon size={30} />
             <span className="font-medium">Take a photo / upload the label</span>
-            <span className="text-xs">Nutrition panel + ingredients, read on your device</span>
+            <span className="text-xs">Price, size &amp; (for food) the nutrition panel, read on your device</span>
           </button>
           {ocrMsg && (
             <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">
@@ -206,18 +203,14 @@ export default function AddProduct({ category, onAdd }: Props) {
             </p>
           )}
           <div className="mt-4">
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              …or paste label text
-            </label>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">…or paste label text</label>
             <textarea
               rows={3}
-              placeholder="Paste the nutrition + ingredients text here"
-              onChange={(e) => applyPaste(e.target.value)}
+              placeholder="Paste price, size and (if food) the nutrition + ingredients text here"
+              onChange={(e) => applyParsed(parseLabel(e.target.value))}
               className="w-full rounded-lg border border-border bg-card p-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
-            <p className="mt-2 text-xs text-muted-foreground">
-              We'll auto-fill the fields — then switch to Manual to review.
-            </p>
+            <p className="mt-2 text-xs text-muted-foreground">We'll auto-fill the fields — then switch to Enter to review.</p>
           </div>
         </div>
       )}
@@ -244,7 +237,7 @@ export default function AddProduct({ category, onAdd }: Props) {
             </button>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Powered by Open Food Facts (open database). Coverage varies by region.
+            Powered by Open Food Facts — food &amp; drink only. For detergent etc., use Enter or Scan.
           </p>
           {lookupErr && <p className="mt-2 text-sm text-flag-amber">{lookupErr}</p>}
           <div className="mt-3 space-y-2">
@@ -258,7 +251,7 @@ export default function AddProduct({ category, onAdd }: Props) {
                   <img src={r.imageUrl} alt="" className="h-10 w-10 rounded object-cover" />
                 ) : (
                   <span className="flex h-10 w-10 items-center justify-center rounded bg-muted text-primary">
-                    <CategoryIcon id={category} size={20} />
+                    <LeafIcon size={20} />
                   </span>
                 )}
                 <span className="min-w-0 flex-1">
@@ -266,8 +259,8 @@ export default function AddProduct({ category, onAdd }: Props) {
                     {[r.brand, r.name].filter(Boolean).join(' — ')}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {r.netWeight ? `${r.netWeight} ${unit} · ` : ''}
-                    {r.nutrition.sugars !== undefined ? `${r.nutrition.sugars}g sugar ${per}` : 'tap to use'}
+                    {r.netWeight ? `${r.netWeight} g · ` : ''}
+                    {r.nutrition.sugars !== undefined ? `${r.nutrition.sugars}g sugar /100g` : 'tap to use'}
                   </span>
                 </span>
               </button>
@@ -276,7 +269,7 @@ export default function AddProduct({ category, onAdd }: Props) {
         </div>
       )}
 
-      {/* MANUAL (also the review form after scan/lookup) */}
+      {/* ENTER (manual — also the review form after scan/lookup) */}
       {mode === 'manual' && (
         <div className="space-y-4">
           {ocrMsg && <p className="rounded-lg bg-muted p-2 text-sm text-muted-foreground">{ocrMsg}</p>}
@@ -285,12 +278,12 @@ export default function AddProduct({ category, onAdd }: Props) {
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={`e.g. ${cat.label} — Brand`}
+              placeholder="e.g. Surf Excel detergent, or Britannia bread"
               className={inputCls}
             />
           </Field>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1.4fr]">
             <Field label="Price">
               <div className="flex">
                 <select
@@ -312,51 +305,76 @@ export default function AddProduct({ category, onAdd }: Props) {
                 />
               </div>
             </Field>
-            <Field label={`Net ${cat.basis === 'liquid' ? 'volume' : 'weight'} (${unit})`}>
-              <input
-                value={netWeight}
-                onChange={(e) => setNetWeight(e.target.value)}
-                inputMode="decimal"
-                placeholder={cat.basis === 'liquid' ? '500' : '400'}
-                className={inputCls}
-              />
-            </Field>
-            <Field label="Source">
-              <div className="flex h-[38px] items-center gap-1.5 text-xs text-muted-foreground">
-                {source === 'ocr' ? (
-                  <><CameraIcon size={14} /> scanned</>
-                ) : source === 'openfoodfacts' ? (
-                  <><SearchIcon size={14} /> database</>
-                ) : (
-                  <><EditIcon size={14} /> manual</>
-                )}
+            <Field label="Size / content">
+              <div className="flex">
+                <input
+                  value={size}
+                  onChange={(e) => setSize(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="420"
+                  className={`${inputCls} rounded-r-none`}
+                />
+                <select
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value as Unit)}
+                  aria-label="Unit"
+                  className="cursor-pointer rounded-r-lg border border-l-0 border-border bg-muted px-2 text-sm"
+                >
+                  {UNIT_OPTIONS.map((u) => (
+                    <option key={u} value={u}>
+                      {UNITS[u].label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </Field>
           </div>
+          <p className="-mt-2 text-xs text-muted-foreground">
+            We work out the best value per {UNITS[unit].baseLabel.replace('/', '')} automatically.
+          </p>
 
-          <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Nutrition {per}
-            </p>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <NutField label="Energy (kcal)" value={nutrition.energyKcal} onChange={(v) => setNut('energyKcal', v)} />
-              <NutField label="Sugars (g)" value={nutrition.sugars} onChange={(v) => setNut('sugars', v)} />
-              <NutField label="Sat fat (g)" value={nutrition.satFat} onChange={(v) => setNut('satFat', v)} />
-              <NutField label="Salt (g)" value={nutrition.salt} onChange={(v) => setNut('salt', v)} />
-              <NutField label="Fibre (g)" value={nutrition.fiber} onChange={(v) => setNut('fiber', v)} />
-              <NutField label="Protein (g)" value={nutrition.protein} onChange={(v) => setNut('protein', v)} />
-            </div>
+          {/* Optional health section — only relevant for food */}
+          <div className="rounded-xl border border-border">
+            <button
+              onClick={() => setShowHealth((s) => !s)}
+              aria-expanded={showHealth}
+              className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-left text-sm font-medium text-foreground"
+            >
+              <span className="flex items-center gap-2">
+                <LeafIcon size={16} className="text-primary" />
+                Add nutrition &amp; ingredients
+                <span className="font-normal text-muted-foreground">(food only — enables health flags)</span>
+              </span>
+              <span className="text-muted-foreground">{showHealth ? '–' : '+'}</span>
+            </button>
+
+            {showHealth && (
+              <div className="space-y-4 border-t border-border p-3">
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Nutrition {per}
+                  </p>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <NutField label="Energy (kcal)" value={nutrition.energyKcal} onChange={(v) => setNut('energyKcal', v)} />
+                    <NutField label="Sugars (g)" value={nutrition.sugars} onChange={(v) => setNut('sugars', v)} />
+                    <NutField label="Sat fat (g)" value={nutrition.satFat} onChange={(v) => setNut('satFat', v)} />
+                    <NutField label="Salt (g)" value={nutrition.salt} onChange={(v) => setNut('salt', v)} />
+                    <NutField label="Fibre (g)" value={nutrition.fiber} onChange={(v) => setNut('fiber', v)} />
+                    <NutField label="Protein (g)" value={nutrition.protein} onChange={(v) => setNut('protein', v)} />
+                  </div>
+                </div>
+                <Field label="Ingredients (enables additive & allergen flags)">
+                  <textarea
+                    rows={2}
+                    value={ingredients}
+                    onChange={(e) => setIngredients(e.target.value)}
+                    placeholder="Wheat flour, sugar, palm oil, salt, emulsifier (E322)…"
+                    className={inputCls}
+                  />
+                </Field>
+              </div>
+            )}
           </div>
-
-          <Field label="Ingredients (optional — enables additive & allergen flags)">
-            <textarea
-              rows={2}
-              value={ingredients}
-              onChange={(e) => setIngredients(e.target.value)}
-              placeholder="Wheat flour, sugar, palm oil, salt, emulsifier (E322)…"
-              className={inputCls}
-            />
-          </Field>
 
           <button
             onClick={submit}
