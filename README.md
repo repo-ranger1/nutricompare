@@ -1,8 +1,10 @@
 # 🥗 NutriCompare
 
-Compare **price, value, and ingredients** of similar packaged products side by side — and get instant **red / amber / green health flags** grounded in real public-health standards.
+Compare **price vs. content value** of similar products side by side — _which one actually gives you more for your money?_ — and, for food, get instant **red / amber / green health flags** grounded in real public-health standards.
 
-Scan a label with your camera (OCR runs **on your device**), paste the text, or look a product up in the Open Food Facts database. NutriCompare normalises everything to _per 100 g / 100 ml_, works out which product is the **best value** (price per kg/L) and which is the **healthiest** (estimated Nutri-Score), and flags anything concerning — too much sugar for the category, high salt, dodgy additives, allergens.
+Works for **anything sold by size**: detergent, cooking oil, shampoo, snacks, bread. Enter each product's price and size (ml / L / g / kg / pieces / washes) and NutriCompare normalises to a **per-unit rate** (₹/L, ₹/kg, ₹/piece…) and highlights the **best value**. For food, add the nutrition panel too and it also works out which is the **healthiest** (estimated Nutri-Score) and flags anything concerning — too much sugar for the category, high salt, dodgy additives, allergens.
+
+> e.g. Detergent A at 420 ml for ₹200 is **₹476/L**; B at 380 ml for ₹195 is **₹513/L** → **A is better value.**
 
 > Educational tool — not medical or dietary advice.
 
@@ -10,12 +12,13 @@ Scan a label with your camera (OCR runs **on your device**), paste the text, or 
 
 ## ✨ What it does
 
+- **No category to pick** — just add any product. The right comparison (pure value, or value + health) appears automatically based on what you enter.
 - **Three ways to add a product**
-  - 📷 **Scan** — take/upload a photo of the nutrition panel. OCR runs in your browser via Tesseract.js (WASM). No server, no upload, no API key.
-  - ✏️ **Manual / paste** — paste label text and it auto-parses the fields, or type them in.
-  - 🔍 **Lookup** — search [Open Food Facts](https://world.openfoodfacts.org/) by barcode or name to auto-fill.
-- **Value** — price per 100 g/ml and per kg/L, with the cheapest highlighted **BEST VALUE**.
-- **Health flags** — each nutrient gets green / amber / red using the **UK FSA front-of-pack traffic-light** thresholds, plus **category ceilings** (e.g. a bread with far more sugar than bread should have is flagged).
+  - ✏️ **Enter** — type price, size + unit; optionally expand "nutrition & ingredients" for food.
+  - 📷 **Scan** — take/upload a photo of the label. OCR runs in your browser via Tesseract.js (WASM). No server, no upload, no API key.
+  - 🔍 **Lookup** — search [Open Food Facts](https://world.openfoodfacts.org/) by barcode or name (food/drink only) to auto-fill.
+- **Value for anything** — price per L / kg / piece / serving-or-wash, with the cheapest highlighted **BEST VALUE**. Mixed units are compared within each unit type, never across.
+- **Health flags (food)** — each nutrient gets green / amber / red using the **UK FSA front-of-pack traffic-light** thresholds, plus **category ceilings** (e.g. a bread with far more sugar than bread should have is flagged). The food category is **auto-inferred** from the product name/ingredients.
 - **Additive & allergen detection** — scans the ingredient list for flagged additives (the EU "Southampton Six" colours, titanium dioxide, potassium bromate, trans fats, aspartame, …) and the big-9 allergens.
 - **Estimated grade** — a rough **Nutri-Score A–E** from sugar / sat-fat / salt / energy / fibre / protein.
 - **Daily context** — "this pack ≈ X% of the WHO daily sugar limit".
@@ -66,20 +69,21 @@ No environment variables are required.
 ```
 src/
   data/
-    categories.ts   # the product categories + groups
+    categories.ts   # food categories (labels + basis) used for inferred-category rules
     rules.ts        # FSA bands, WHO limits, category ceilings, additives, allergens
   lib/
+    units.ts        # unit families, price-per-base-unit math, food-category inference
     ocr.ts          # lazy Tesseract.js worker (image -> text)
-    parse.ts        # label text -> structured fields (weight, price, nutrition, ingredients)
+    parse.ts        # label text -> structured fields (size+unit, price, nutrition, ingredients)
     off.ts          # Open Food Facts lookup (barcode / name)
-    analyze.ts      # the scoring engine: value + flags + Nutri-Score grade
+    analyze.ts      # the scoring engine: value + optional flags + Nutri-Score grade
     util.ts         # formatting + flag colour styles
   components/
-    CategoryPicker.tsx
-    AddProduct.tsx   # scan / manual / lookup input
+    AddProduct.tsx   # enter / scan / lookup input, with optional nutrition section
     ComparisonTable.tsx
     ProductDetail.tsx
     Chips.tsx
+    icons.tsx        # inline SVG icon set
   types.ts
   App.tsx
 ```
